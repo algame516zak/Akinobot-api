@@ -1,25 +1,23 @@
 const express = require('express');
 const cors = require('cors');
-const { Aki } = require('aki-api');
+const { Aki } = require('akinator-api');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// مخزن للجلسات في الذاكرة
 const games = {};
 
-// المسار الرئيسي للترحيب والتأكد من عمل السيرفر
+// الصفحة الرئيسية للتأكد من عمل السيرفر
 app.get('/', (req, res) => {
-    res.send('سيرفر مارد الجزائر يعمل بنجاح! استخدم مسار /start لبدء التحدي.');
+    res.send('سيرفر مارد الجزائر يعمل! استخدم /start للبدء.');
 });
 
-// 1. بدء اللعبة (Start)
+// 1. بدء اللعبة (تلقائي بدون Region)
 app.get('/start', async (req, res) => {
     try {
-        // قمنا بتغيير المنطقة إلى 'en' مؤقتاً لتجنب خطأ السيرفر العربي
-        // يمكنك تجربة 'ar' لاحقاً إذا قام مطورو المكتبة بتحديثها
-        const aki = new Aki({ region: 'en', childMode: false });
+        // ترك الأقواس فارغة يجعل المكتبة تختار السيرفر الافتراضي المستقر
+        const aki = new Aki(); 
         await aki.start();
 
         const sessionId = Date.now().toString();
@@ -33,25 +31,24 @@ app.get('/start', async (req, res) => {
         });
     } catch (error) {
         console.error("Start Error:", error.message);
-        res.status(500).json({ error: "فشل الاتصال بسيرفر أكيناتور: " + error.message });
+        res.status(500).json({ error: "خطأ في السيرفر: " + error.message });
     }
 });
 
-// 2. إرسال الإجابة (Answer)
+// 2. إرسال الإجابة
 app.get('/answer', async (req, res) => {
     try {
         const { sessionId, answerId } = req.query;
         const aki = games[sessionId];
 
         if (!aki) {
-            return res.status(404).json({ error: "انتهت صلاحية الجلسة، ابدأ من جديد." });
+            return res.status(404).json({ error: "الجلسة انتهت." });
         }
 
-        // إرسال رقم الإجابة (0=نعم، 1=لا...)
         await aki.step(parseInt(answerId));
 
-        // التحقق من نسبة الفوز
-        if (aki.progress >= 90 || aki.step >= 70) {
+        // إذا وصل التقدم لـ 80% أو أكثر، نعتبره فوزاً
+        if (aki.progress >= 80) {
             const win = await aki.win();
             const guess = win.guesses[0];
             
@@ -62,7 +59,7 @@ app.get('/answer', async (req, res) => {
                 image: guess.absolute_picture_path
             });
             
-            delete games[sessionId]; // حذف الجلسة لتوفير الذاكرة
+            delete games[sessionId];
         } else {
             res.json({
                 isWin: false,
@@ -73,11 +70,10 @@ app.get('/answer', async (req, res) => {
         }
     } catch (error) {
         console.error("Answer Error:", error.message);
-        res.status(500).json({ error: "حدث خطأ أثناء معالجة الإجابة." });
+        res.status(500).json({ error: "خطأ في المعالجة." });
     }
 });
 
-// تحديد المنفذ وتشغيل السيرفر
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`);
