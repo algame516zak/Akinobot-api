@@ -1,5 +1,5 @@
 {
-  "name": "aki-api-server",
+  "name": "akinobot-api",
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
@@ -8,6 +8,6 @@
   "dependencies": {
     "express": "^4.18.2",
     "cors": "^2.8.5",
-    "aki-api": "^6.0.0"
+    "aki-api": "^6.0.8"
   }
 }
