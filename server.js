@@ -1,80 +1,58 @@
 const express = require('express');
 const cors = require('cors');
-const { Aki } = require('akinator-api'); // المكتبة الأكثر استقراراً حالياً
+const { Aki } = require('aki-api');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// مخزن مؤقت للجلسات (في الذاكرة)
 const games = {};
 
-// 1. بدء اللعبة
 app.get('/start', async (req, res) => {
     try {
-        const region = 'ar'; // اللغة العربية
-        const aki = new Aki({ region });
+        const aki = new Aki({ region: 'ar' }); // اللغة العربية
         await aki.start();
-
-        // توليد معرف فريد للجلسة
         const sessionId = Date.now().toString();
         games[sessionId] = aki;
 
         res.json({
-            sessionId: sessionId,
+            sessionId,
             question: aki.question,
-            progress: aki.progress,
-            step: aki.step
+            progress: aki.progress
         });
-    } catch (error) {
-        console.error("Start Error:", error);
-        res.status(500).json({ error: "فشل بدء اللعبة، حاول مرة أخرى." });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
     }
 });
 
-// 2. إرسال الإجابة
 app.get('/answer', async (req, res) => {
     try {
         const { sessionId, answerId } = req.query;
         const aki = games[sessionId];
+        if (!aki) return res.status(404).json({ error: "Session Expired" });
 
-        if (!aki) {
-            return res.status(404).json({ error: "الجلسة غير موجودة أو انتهت." });
-        }
-
-        // إرسال الإجابة (0=نعم، 1=لا، 2=لا أعرف، 3=ربما، 4=ربما لا)
         await aki.step(parseInt(answerId));
 
-        // التحقق هل وجد الشخصية (التخمين)
-        if (aki.progress >= 95 || aki.step >= 78) {
-            await aki.win();
-            const guess = aki.answers[0]; // أول وأقوى تخمين
-            
+        if (aki.progress >= 95) {
+            const win = await aki.win();
             res.json({
                 isWin: true,
-                name: guess.name,
-                description: guess.description,
-                image: guess.absolute_picture_path,
-                progress: aki.progress
+                name: win.guesses[0].name,
+                description: win.guesses[0].description,
+                image: win.guesses[0].absolute_picture_path
             });
-            
-            delete games[sessionId]; // تنظيف الذاكرة بعد الفوز
+            delete games[sessionId];
         } else {
             res.json({
                 isWin: false,
                 question: aki.question,
-                progress: aki.progress,
-                step: aki.step
+                progress: aki.progress
             });
         }
-    } catch (error) {
-        console.error("Answer Error:", error);
-        res.status(500).json({ error: "حدث خطأ أثناء معالجة الإجابة." });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
     }
 });
 
-// تشغيل السيرفر
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
-});
+app.listen(PORT, () => console.log(`Server Live on port ${PORT}`));
